@@ -363,7 +363,7 @@ function resetFilters() {
   if (els.locationSelect) els.locationSelect.value = "";
   els.vramSelect.value = "0";
   els.tierSelect.value = "";
-  els.sortSelect.value = "price_asc";
+  els.sortSelect.value = "top_picks";
   availableOnly = true;
   els.availToggle.setAttribute("aria-pressed", "true");
   els.availDot.className = "status-dot dot-avail";
