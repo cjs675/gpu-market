@@ -405,9 +405,35 @@ button, input, select {
 .spec-cell {
   font-size: 11.5px;
   color: var(--fg-2);
-  max-width: 280px;
+  max-width: 300px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.loc-tag {
+  display: inline-block;
+  height: 18px;
+  line-height: 16px;
+  padding: 0 5px;
+  margin-right: 6px;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--fg-2);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.loc-tag:hover {
+  border-color: var(--fg-2);
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.spec-rest {
+  color: var(--fg-2);
 }
 
 .vram-cell {

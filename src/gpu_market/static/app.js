@@ -7,6 +7,7 @@ const els = {
   searchInput: document.getElementById("searchInput"),
   modelSelect: document.getElementById("modelSelect"),
   providerSelect: document.getElementById("providerSelect"),
+  locationSelect: document.getElementById("locationSelect"),
   vramSelect: document.getElementById("vramSelect"),
   tierSelect: document.getElementById("tierSelect"),
   sortSelect: document.getElementById("sortSelect"),
@@ -147,6 +148,20 @@ function populateModels(models) {
   }
 }
 
+function populateLocations(locations) {
+  if (!Array.isArray(locations) || !els.locationSelect) return;
+  const current = els.locationSelect.value;
+  const nextHtml =
+    `<option value="">All locations</option>` +
+    locations.map((loc) => `<option value="${esc(loc)}">${esc(loc)}</option>`).join("");
+  if (els.locationSelect.innerHTML !== nextHtml) {
+    els.locationSelect.innerHTML = nextHtml;
+    if (current && locations.includes(current)) {
+      els.locationSelect.value = current;
+    }
+  }
+}
+
 function renderOffers(offers) {
   if (!offers || offers.length === 0) {
     els.offersBody.innerHTML = `<tr><td colspan="9" class="empty-cell">No offers match the current filters.</td></tr>`;
@@ -164,10 +179,15 @@ function renderOffers(offers) {
           : "";
 
       const specs = [];
-      if (o.region) specs.push(o.region);
       if (o.interconnect) specs.push(o.interconnect);
       if (o.tflops != null) specs.push(`${o.tflops} TF`);
       if (o.reliability != null) specs.push(`${o.reliability}%`);
+
+      const locTag = o.region
+        ? `<button class="loc-tag" type="button" data-location="${esc(o.region)}" title="Filter by ${esc(o.region)}">${esc(o.region)}</button>`
+        : "";
+      const specRest = specs.length ? `<span class="spec-rest">${esc(specs.join(" · "))}</span>` : "";
+      const specContent = [locTag, specRest].filter(Boolean).join(" ") || "—";
 
       const dotCls =
         o.availability === "available"
@@ -202,7 +222,7 @@ function renderOffers(offers) {
           </td>
           <td class="prov-cell">${esc(o.provider)}</td>
           <td class="tier-cell">${esc(o.price_type)}</td>
-          <td class="spec-cell num-font">${esc(specs.join(" · ") || "—")}</td>
+          <td class="spec-cell num-font">${specContent}</td>
           <td class="num vram-cell num-font">${esc(vram)}</td>
           <td class="num price-cell num-font">${fmtPrice(o.price_usd_hr)}${lowTag}</td>
           <td class="num ppv-cell num-font">${ppv}</td>
@@ -217,6 +237,15 @@ function renderOffers(offers) {
       `;
     })
     .join("");
+
+  els.offersBody.querySelectorAll(".loc-tag").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const loc = btn.dataset.location || "";
+      if (!els.locationSelect) return;
+      els.locationSelect.value = els.locationSelect.value === loc ? "" : loc;
+      loadOffers();
+    });
+  });
 }
 
 async function loadSummary() {
@@ -227,6 +256,7 @@ async function loadSummary() {
     renderTiers(data.tiers);
     renderProviders(data);
     populateModels(data.models);
+    populateLocations(data.locations);
 
     if (data.scanning) {
       els.liveDot.className = "status-dot dot-limited";
@@ -249,6 +279,7 @@ async function loadOffers() {
   if (els.searchInput.value.trim()) params.set("q", els.searchInput.value.trim());
   if (els.modelSelect.value) params.set("model", els.modelSelect.value);
   if (els.providerSelect.value) params.set("provider", els.providerSelect.value);
+  if (els.locationSelect && els.locationSelect.value) params.set("location", els.locationSelect.value);
   if (Number(els.vramSelect.value) > 0) params.set("min_vram", els.vramSelect.value);
   if (els.tierSelect.value) params.set("tier", els.tierSelect.value);
   if (availableOnly) params.set("available_only", "true");
@@ -288,6 +319,7 @@ function resetFilters() {
   els.searchInput.value = "";
   els.modelSelect.value = "";
   els.providerSelect.value = "";
+  if (els.locationSelect) els.locationSelect.value = "";
   els.vramSelect.value = "0";
   els.tierSelect.value = "";
   els.sortSelect.value = "price_asc";
@@ -303,6 +335,7 @@ els.searchInput.addEventListener("input", () => {
 });
 els.modelSelect.addEventListener("change", loadOffers);
 els.providerSelect.addEventListener("change", loadOffers);
+if (els.locationSelect) els.locationSelect.addEventListener("change", loadOffers);
 els.vramSelect.addEventListener("change", loadOffers);
 els.tierSelect.addEventListener("change", loadOffers);
 els.sortSelect.addEventListener("change", loadOffers);

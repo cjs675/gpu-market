@@ -80,6 +80,7 @@ def _filter_and_sort(
     q: str = "",
     provider: str = "",
     model: str = "",
+    location: str = "",
     min_vram: float = 0.0,
     max_price: float | None = None,
     available_only: bool = False,
@@ -89,6 +90,7 @@ def _filter_and_sort(
     q_norm = q.strip().lower()
     prov_norm = provider.strip().lower()
     model_norm = model.strip().lower()
+    loc_norm = location.strip().lower()
     tier_norm = tier.strip().lower()
 
     out: list[GpuOffer] = []
@@ -96,6 +98,8 @@ def _filter_and_sort(
         if prov_norm and o.provider.lower() != prov_norm:
             continue
         if model_norm and o.gpu_model.lower() != model_norm:
+            continue
+        if loc_norm and (o.region or "").strip().lower() != loc_norm:
             continue
         if tier_norm and o.price_type.lower() != tier_norm:
             continue
@@ -218,6 +222,10 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
     async def summary() -> dict:
         avail_offers = [o for o in state.offers if o.availability != "out_of_stock"]
         models = sorted({o.gpu_model for o in state.offers}, key=str.lower)
+        locations = sorted(
+            {o.region.strip() for o in state.offers if o.region and o.region.strip()},
+            key=str.lower,
+        )
         return {
             "last_scan": state.last_scan_iso,
             "scanning": state.scanning,
@@ -229,6 +237,7 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
             "providers": [s.to_dict() for s in state.statuses],
             "tiers": _build_tiers(state.offers),
             "models": models,
+            "locations": locations,
         }
 
     @app.get("/api/offers")
@@ -236,6 +245,7 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
         q: str = "",
         provider: str = "",
         model: str = "",
+        location: str = "",
         min_vram: float = Query(0.0, ge=0.0),
         max_price: float | None = Query(None, gt=0.0),
         available_only: bool = False,
@@ -248,6 +258,7 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
             q=q,
             provider=provider,
             model=model,
+            location=location,
             min_vram=min_vram,
             max_price=max_price,
             available_only=available_only,

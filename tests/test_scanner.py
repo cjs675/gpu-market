@@ -57,6 +57,8 @@ def test_filter_and_sort() -> None:
     assert len(_filter_and_sort(offers, available_only=True)) == 2
     assert len(_filter_and_sort(offers, min_vram=80, available_only=True)) == 1
     assert len(_filter_and_sort(offers, model="RTX 4090")) == 1
+    assert len(_filter_and_sort(offers, location="US")) == 3
+    assert len(_filter_and_sort(offers, location="DE")) == 0
     assert _filter_and_sort(offers, q="h100")[0].provider == "RunPod"
     assert _filter_and_sort(offers, sort="value_asc")[0].id == "3"
     assert _filter_and_sort(offers, sort="price_desc")[0].id == "2"
