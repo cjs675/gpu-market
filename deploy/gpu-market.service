@@ -1,0 +1,16 @@
+[Unit]
+Description=gpu.drainsystems.dev (GPU Market Scanner)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=data
+WorkingDirectory=/home/data/sites/gpu-market
+Environment=GPU_MARKET_DB=/home/data/sites/gpu-market/data/market.db
+Environment=SCAN_INTERVAL_SECONDS=120
+ExecStart=/home/data/.local/bin/uv run gpu-market --host 127.0.0.1 --port 8100
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
