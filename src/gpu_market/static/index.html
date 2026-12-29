@@ -3,127 +3,88 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GPU Market Scanner</title>
+  <title>GPU Market</title>
   <meta name="description" content="Live GPU cloud pricing &amp; capacity across Vast.ai, RunPod, Lium, Akash, and SwissGPU." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://gpu.drainsystems.dev/" />
-  <meta property="og:title" content="GPU Market Scanner" />
+  <meta property="og:title" content="GPU Market" />
   <meta property="og:description" content="Live GPU cloud pricing &amp; capacity across Vast.ai, RunPod, Lium, Akash, and SwissGPU." />
   <meta property="og:image" content="https://gpu.drainsystems.dev/static/come-take-it.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1080" />
   <meta property="og:image:height" content="859" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="GPU Market Scanner" />
+  <meta name="twitter:title" content="GPU Market" />
   <meta name="twitter:description" content="Live GPU cloud pricing &amp; capacity across Vast.ai, RunPod, Lium, Akash, and SwissGPU." />
   <meta name="twitter:image" content="https://gpu.drainsystems.dev/static/come-take-it.png" />
   <script>
     (function () {
       try {
         const saved = localStorage.getItem("gpu-market-theme");
-        const pref = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-        document.documentElement.dataset.theme = saved || pref;
+        document.documentElement.dataset.theme = saved || "dark";
       } catch (_) {}
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
-  <!-- Full-viewport subtle WebGL liquid field -->
-  <canvas id="liquidBg" class="liquid-bg" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
-
   <div class="shell">
-    <!-- Top Header -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark lg-surface" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="4" width="16" height="16" rx="3" />
-            <rect x="9" y="9" width="6" height="6" rx="1" />
-            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">GPU Market</h1>
-          <p class="brand-sub">Live hourly compute index · 5 public feeds</p>
-        </div>
+    <!-- Compact Header -->
+    <header class="header">
+      <div class="header-left">
+        <h1 class="title">GPU Market</h1>
+        <span class="header-sep" aria-hidden="true">/</span>
+        <span class="subtitle">Live hourly compute index</span>
       </div>
-
-      <div class="topbar-actions">
-        <div class="status-pill" id="liveStatus">
-          <span class="dot dot-muted" id="liveDot"></span>
-          <span class="mono" id="lastScanText">connecting...</span>
-        </div>
-
-        <button class="lg-btn lg-btn-icon" id="themeToggle" type="button" aria-label="Toggle light or dark mode" title="Toggle theme">
-          <span class="lg-glare" aria-hidden="true"></span>
-          <span class="lg-content">
-            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
-            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
-          </span>
+      <div class="header-right">
+        <span class="feed-meta">
+          <span class="status-dot dot-muted" id="liveDot"></span>
+          <span class="num-font" id="lastScanText">connecting</span>
+        </span>
+        <button class="ctrl btn-ctrl" id="themeToggle" type="button" aria-label="Toggle theme" title="Toggle light/dark mode">
+          <span class="theme-label-dark">Light</span>
+          <span class="theme-label-light">Dark</span>
         </button>
-
-        <button class="lg-btn lg-btn-primary" id="refreshBtn" type="button">
-          <span class="lg-glare" aria-hidden="true"></span>
-          <span class="lg-content">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="refreshIcon">
-              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
-              <path d="M21 3v5h-5" />
-            </svg>
-            Refresh
-          </span>
-        </button>
+        <button class="ctrl btn-ctrl" id="refreshBtn" type="button">Refresh</button>
       </div>
     </header>
 
-    <!-- Tier Floor Strip -->
-    <section class="tier-strip" id="tierStrip" aria-label="Lowest available hourly rate by VRAM tier">
-      <div class="tier-item">
-        <span class="label">16 GB+ FLOOR</span>
-        <span class="tier-price mono">—</span>
-        <span class="tier-meta">loading</span>
+    <!-- Single Horizontal Market Summary Strip -->
+    <section class="summary-strip" id="tierStrip" aria-label="Lowest available hourly rate by VRAM tier">
+      <div class="summary-cell">
+        <span class="sum-label">16 GB+ floor</span>
+        <span class="sum-value num-font">—</span>
+        <span class="sum-sub">loading</span>
       </div>
-      <div class="tier-item">
-        <span class="label">24 GB+ FLOOR</span>
-        <span class="tier-price mono">—</span>
-        <span class="tier-meta">loading</span>
+      <div class="summary-cell">
+        <span class="sum-label">24 GB+ floor</span>
+        <span class="sum-value num-font">—</span>
+        <span class="sum-sub">loading</span>
       </div>
-      <div class="tier-item">
-        <span class="label">48 GB+ FLOOR</span>
-        <span class="tier-price mono">—</span>
-        <span class="tier-meta">loading</span>
+      <div class="summary-cell">
+        <span class="sum-label">48 GB+ floor</span>
+        <span class="sum-value num-font">—</span>
+        <span class="sum-sub">loading</span>
       </div>
-      <div class="tier-item">
-        <span class="label">80 GB+ FLOOR</span>
-        <span class="tier-price mono">—</span>
-        <span class="tier-meta">loading</span>
+      <div class="summary-cell">
+        <span class="sum-label">80 GB+ floor</span>
+        <span class="sum-value num-font">—</span>
+        <span class="sum-sub">loading</span>
       </div>
     </section>
 
-    <!-- Filter Controls -->
-    <section class="filters" aria-label="Filter offers">
-      <div class="search-wrap">
-        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-        <input id="searchInput" class="input search-input" type="search" placeholder="Search H100, RTX 4090, Blackwell, US..." autocomplete="off" />
-      </div>
+    <!-- Coherent Filter Toolbar -->
+    <section class="toolbar" aria-label="Search and filter offers">
+      <input id="searchInput" class="ctrl search-ctrl" type="search" placeholder="Filter by model, region, interconnect…" autocomplete="off" />
 
-      <select id="modelSelect" class="input select-input" aria-label="GPU Model">
+      <select id="modelSelect" class="ctrl select-ctrl" aria-label="GPU model">
         <option value="">All models</option>
       </select>
 
-      <select id="providerSelect" class="input select-input" aria-label="Provider">
+      <select id="providerSelect" class="ctrl select-ctrl" aria-label="Provider">
         <option value="">All providers</option>
         <option value="Vast.ai">Vast.ai</option>
         <option value="RunPod">RunPod</option>
@@ -132,7 +93,7 @@
         <option value="SwissGPU">SwissGPU</option>
       </select>
 
-      <select id="vramSelect" class="input select-input" aria-label="Minimum VRAM">
+      <select id="vramSelect" class="ctrl select-ctrl" aria-label="Minimum VRAM">
         <option value="0">Any VRAM</option>
         <option value="16">16 GB+</option>
         <option value="24">24 GB+</option>
@@ -141,78 +102,71 @@
         <option value="140">140 GB+</option>
       </select>
 
-      <select id="tierSelect" class="input select-input" aria-label="Price tier">
+      <select id="tierSelect" class="ctrl select-ctrl" aria-label="Tier">
         <option value="">All tiers</option>
         <option value="on-demand">On-demand</option>
-        <option value="secure">Secure cloud</option>
+        <option value="secure">Secure</option>
         <option value="community">Community</option>
         <option value="marketplace">Marketplace</option>
         <option value="decentralized">Decentralized</option>
       </select>
 
-      <select id="sortSelect" class="input select-input" aria-label="Sort order">
-        <option value="price_asc">Price: Low → High</option>
+      <select id="sortSelect" class="ctrl select-ctrl" aria-label="Sort">
+        <option value="price_asc">Price: low → high</option>
+        <option value="price_desc">Price: high → low</option>
         <option value="value_asc">Value: $/GB·hr</option>
-        <option value="vram_desc">VRAM: High → Low</option>
-        <option value="tflops_desc">TFLOPS: High → Low</option>
-        <option value="price_desc">Price: High → Low</option>
+        <option value="vram_desc">VRAM: high → low</option>
+        <option value="vram_asc">VRAM: low → high</option>
+        <option value="tflops_desc">TFLOPS: high → low</option>
         <option value="availability">Availability</option>
       </select>
 
-      <button class="lg-btn lg-btn-pill" id="availToggle" type="button" aria-pressed="true">
-        <span class="lg-glare" aria-hidden="true"></span>
-        <span class="lg-content">
-          <span class="dot dot-green" id="availDot"></span>
-          In stock
-        </span>
+      <button class="ctrl btn-ctrl toggle-ctrl" id="availToggle" type="button" aria-pressed="true">
+        <span class="status-dot dot-avail" id="availDot"></span>
+        In stock
       </button>
 
-      <button class="lg-btn lg-btn-ghost" id="resetBtn" type="button">
-        <span class="lg-glare" aria-hidden="true"></span>
-        <span class="lg-content">Reset</span>
-      </button>
+      <button class="ctrl btn-ctrl btn-quiet" id="resetBtn" type="button">Reset</button>
     </section>
 
-    <!-- Results Meta Line -->
-    <div class="meta-bar">
-      <span class="mono" id="matchCount">0 offers</span>
-      <span class="meta-hint" id="metaHint">Sorted by hourly USD rate</span>
-    </div>
+    <!-- Primary Offers Table -->
+    <main class="table-section">
+      <div class="table-meta">
+        <span class="num-font" id="matchCount">0 offers</span>
+        <span class="table-hint" id="sortHint">Sorted by price/hr ascending</span>
+      </div>
 
-    <!-- Open Minimal Table -->
-    <main class="table-wrap">
-      <table class="market-table">
-        <thead>
-          <tr>
-            <th class="sortable" data-sort-asc="gpu_asc" data-sort-desc="gpu_desc">GPU Model <span class="sort-ind"></span></th>
-            <th class="sortable" data-sort-asc="provider_asc" data-sort-desc="provider_desc">Provider <span class="sort-ind"></span></th>
-            <th class="num sortable" data-sort-asc="vram_asc" data-sort-desc="vram_desc">VRAM <span class="sort-ind"></span></th>
-            <th class="num sortable" data-sort-asc="price_asc" data-sort-desc="price_desc">Price / hr <span class="sort-ind"></span></th>
-            <th class="num sortable" data-sort-asc="value_asc" data-sort-desc="value_desc">$/GB·hr <span class="sort-ind"></span></th>
-            <th>Specs &amp; Region</th>
-            <th class="sortable" data-sort-asc="availability" data-sort-desc="availability_desc">Status <span class="sort-ind"></span></th>
-            <th class="action-col"></th>
-          </tr>
-        </thead>
-        <tbody id="offersBody">
-          <tr>
-            <td colspan="8" class="empty-cell">Scanning live provider feeds...</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="market-table">
+          <thead>
+            <tr>
+              <th class="col-gpu sortable" data-sort-asc="gpu_asc" data-sort-desc="gpu_desc">Model <span class="sort-ind"></span></th>
+              <th class="col-prov sortable" data-sort-asc="provider_asc" data-sort-desc="provider_desc">Provider <span class="sort-ind"></span></th>
+              <th class="col-tier">Tier</th>
+              <th class="col-spec">Specs &amp; Region</th>
+              <th class="num col-vram sortable" data-sort-asc="vram_asc" data-sort-desc="vram_desc">VRAM <span class="sort-ind"></span></th>
+              <th class="num col-price sortable" data-sort-asc="price_asc" data-sort-desc="price_desc">USD/hr <span class="sort-ind"></span></th>
+              <th class="num col-ppv sortable" data-sort-asc="value_asc" data-sort-desc="value_desc">$/GB·hr <span class="sort-ind"></span></th>
+              <th class="col-status sortable" data-sort-asc="availability" data-sort-desc="availability_desc">Status <span class="sort-ind"></span></th>
+              <th class="num col-link">Link</th>
+            </tr>
+          </thead>
+          <tbody id="offersBody">
+            <tr>
+              <td colspan="9" class="empty-cell">Loading market data…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </main>
 
-    <!-- Footer Provider Health Strip -->
-    <footer class="provider-footer">
-      <div class="footer-head">
-        <span class="label">FEED STATUS</span>
-        <span class="mono footer-summary" id="feedSummary">0/0 online</span>
-      </div>
-      <div class="provider-list" id="providerList"></div>
+    <!-- Understated Feed Status Footer -->
+    <footer class="footer">
+      <span class="footer-label">Feeds</span>
+      <div class="footer-feeds" id="providerList"></div>
     </footer>
   </div>
 
-  <script src="/static/liquid-glass.js?v=3"></script>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>
