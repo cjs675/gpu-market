@@ -75,6 +75,143 @@ class ScannerState:
                 self.scanning = False
 
 
+_ZONE_ORDER = {"US": 0, "EUR": 1, "ASIA": 2, "OTHER": 3, "GLOBAL": 4}
+
+_US_TOKENS = (
+    ", us",
+    "united states",
+    "usa",
+    "north america",
+    "texas",
+    "california",
+    "virginia",
+    "ohio",
+    "oregon",
+    "new york",
+    "florida",
+    "illinois",
+    "georgia",
+    "nevada",
+    "arizona",
+    "washington",
+    "utah",
+    "colorado",
+    "michigan",
+    "pennsylvania",
+    "new jersey",
+    "north carolina",
+    "massachusetts",
+)
+_EUR_TOKENS = (
+    "eu",
+    "europe",
+    "switzerland",
+    "germany",
+    ", de",
+    "uk",
+    "united kingdom",
+    ", gb",
+    "france",
+    ", fr",
+    "netherlands",
+    ", nl",
+    "poland",
+    ", pl",
+    "sweden",
+    ", se",
+    "finland",
+    ", fi",
+    "norway",
+    ", no",
+    "spain",
+    ", es",
+    "italy",
+    ", it",
+    "austria",
+    ", at",
+    "czech",
+    ", cz",
+    "romania",
+    ", ro",
+    "hungary",
+    ", hu",
+    "ireland",
+    ", ie",
+    "belgium",
+    ", be",
+    "denmark",
+    ", dk",
+    "portugal",
+    ", pt",
+    "bulgaria",
+    ", bg",
+    "iceland",
+    ", is",
+    "estonia",
+    ", ee",
+    "lithuania",
+    ", lt",
+    "latvia",
+    ", lv",
+    "slovakia",
+    ", sk",
+    "slovenia",
+    ", si",
+    "ukraine",
+    ", ua",
+    "serbia",
+    ", rs",
+    "greece",
+    ", gr",
+    ", ch",
+)
+_ASIA_TOKENS = (
+    "japan",
+    ", jp",
+    "korea",
+    ", kr",
+    "singapore",
+    ", sg",
+    "india",
+    ", in",
+    "hong kong",
+    ", hk",
+    "taiwan",
+    ", tw",
+    "vietnam",
+    ", vn",
+    "thailand",
+    ", th",
+    "malaysia",
+    ", my",
+    "indonesia",
+    ", id",
+    "china",
+    ", cn",
+    "philippines",
+    ", ph",
+    "israel",
+    ", il",
+    "uae",
+    ", ae",
+)
+
+
+def _zone_for_region(region: str | None) -> str:
+    if not region:
+        return "GLOBAL"
+    s = region.strip().lower()
+    if s in ("", "global", "decentralized", "any", "worldwide"):
+        return "GLOBAL"
+    if s == "us" or any(tok in s for tok in _US_TOKENS):
+        return "US"
+    if any(tok in s for tok in _EUR_TOKENS):
+        return "EUR"
+    if any(tok in s for tok in _ASIA_TOKENS):
+        return "ASIA"
+    return "OTHER"
+
+
 def _filter_and_sort(
     offers: list[GpuOffer],
     q: str = "",
@@ -118,7 +255,17 @@ def _filter_and_sort(
                 continue
         out.append(o)
 
-    if sort == "price_desc":
+    if sort == "top_picks":
+        rank = {"available": 0, "limited": 1, "out_of_stock": 2}
+        out.sort(
+            key=lambda o: (
+                _ZONE_ORDER.get(_zone_for_region(o.region), 9),
+                rank.get(o.availability, 3),
+                o.price_per_vram if o.price_per_vram is not None else 9999.0,
+                o.price_usd_hr,
+            )
+        )
+    elif sort == "price_desc":
         out.sort(key=lambda o: o.price_usd_hr, reverse=True)
     elif sort == "vram_asc":
         out.sort(key=lambda o: (o.vram_gb, o.price_usd_hr))
@@ -226,6 +373,10 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
             {o.region.strip() for o in state.offers if o.region and o.region.strip()},
             key=str.lower,
         )
+        zones = sorted(
+            {_zone_for_region(o.region) for o in state.offers},
+            key=lambda z: _ZONE_ORDER.get(z, 9),
+        )
         return {
             "last_scan": state.last_scan_iso,
             "scanning": state.scanning,
@@ -238,6 +389,7 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
             "tiers": _build_tiers(state.offers),
             "models": models,
             "locations": locations,
+            "zones": zones,
         }
 
     @app.get("/api/offers")
@@ -268,6 +420,7 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
         payload = []
         for o in rows[:limit]:
             d = o.to_dict()
+            d["zone"] = _zone_for_region(o.region)
             d["low_24h"] = state.lows_24h.get(o.gpu_model.upper().strip())
             payload.append(d)
         return {

@@ -489,6 +489,45 @@ button, input, select {
   color: var(--fg-3);
 }
 
+/* Zone Separator Rows (Top picks by zone) */
+.market-table tbody tr.zone-row {
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border);
+}
+
+.market-table tbody tr.zone-row:hover {
+  background: var(--bg-surface);
+}
+
+.market-table tbody tr.zone-row td {
+  padding: 6px 4px;
+}
+
+.zone-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.zone-name {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.zone-desc {
+  font-size: 11px;
+  color: var(--fg-2);
+}
+
+.zone-meta {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--fg-3);
+}
+
 /* Understated Footer Feed Line */
 .footer {
   display: flex;

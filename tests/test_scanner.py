@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from gpu_market.main import _build_tiers, _filter_and_sort, create_app
+from gpu_market.main import _build_tiers, _filter_and_sort, _zone_for_region, create_app
 from gpu_market.models import GpuOffer
 from gpu_market.store import MarketStore
 
@@ -86,6 +86,25 @@ def test_store_records_and_reads_history(tmp_path: Path) -> None:
     assert len(history) == 1
     assert history[0]["min_price"] == 0.38
     assert store.get_24h_lows()["RTX 4090"] == 0.38
+
+
+def test_zone_classification_and_top_picks() -> None:
+    assert _zone_for_region("Texas, US") == "US"
+    assert _zone_for_region("Germany, DE") == "EUR"
+    assert _zone_for_region("Switzerland (EU)") == "EUR"
+    assert _zone_for_region("Japan, JP") == "ASIA"
+    assert _zone_for_region("New Zealand, NZ") == "OTHER"
+    assert _zone_for_region("Global") == "GLOBAL"
+
+    asia = _make_offer("a", model="H100", vram=80, price=2.0)
+    asia.region = "Japan, JP"
+    eur = _make_offer("e", model="A100", vram=80, price=1.8)
+    eur.region = "Germany, DE"
+    us = _make_offer("u", model="RTX 4090", vram=24, price=0.4)
+    us.region = "Texas, US"
+
+    ordered = _filter_and_sort([asia, eur, us], sort="top_picks")
+    assert [o.id for o in ordered] == ["u", "e", "a"]
 
 
 def test_api_smoke(tmp_path: Path) -> None:

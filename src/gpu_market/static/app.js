@@ -47,6 +47,7 @@ function fmtRelativeTime(iso) {
 
 function sortDescription(val) {
   const map = {
+    top_picks: "Grouped by zone (US / EUR / ASIA / OTHER / GLOBAL), best value first",
     price_asc: "Sorted by price/hr ascending",
     price_desc: "Sorted by price/hr descending",
     value_asc: "Sorted by $/GB·hr ascending",
@@ -168,75 +169,115 @@ function renderOffers(offers) {
     return;
   }
 
-  els.offersBody.innerHTML = offers
-    .map((o) => {
-      const mult = o.gpu_count > 1 ? `<span class="gpu-mult num-font">${o.gpu_count}×</span>` : "";
-      const vram = o.vram_gb > 0 ? `${Math.round(o.vram_gb)} GB` : "—";
-      const ppv = o.price_per_vram != null ? `$${o.price_per_vram.toFixed(4)}` : "—";
-      const lowTag =
-        o.low_24h != null && o.price_usd_hr <= o.low_24h * 1.001
-          ? `<span class="price-low">24h low</span>`
-          : "";
+  const groupByZone = els.sortSelect.value === "top_picks";
+  const zoneLabels = {
+    US: "United States",
+    EUR: "Europe",
+    ASIA: "Asia-Pacific",
+    OTHER: "Other regions",
+    GLOBAL: "Global / Decentralized",
+  };
+  const zoneStats = {};
+  if (groupByZone) {
+    for (const o of offers) {
+      const z = o.zone || "GLOBAL";
+      if (!zoneStats[z]) zoneStats[z] = { count: 0, minPrice: Infinity };
+      zoneStats[z].count += 1;
+      if (o.price_usd_hr < zoneStats[z].minPrice) zoneStats[z].minPrice = o.price_usd_hr;
+    }
+  }
 
-      const specs = [];
-      if (o.interconnect) specs.push(o.interconnect);
-      if (o.tflops != null) specs.push(`${o.tflops} TF`);
-      if (o.reliability != null) specs.push(`${o.reliability}%`);
-
-      const locTag = o.region
-        ? `<button class="loc-tag" type="button" data-location="${esc(o.region)}" title="Filter by ${esc(o.region)}">${esc(o.region)}</button>`
-        : "";
-      const specRest = specs.length ? `<span class="spec-rest">${esc(specs.join(" · "))}</span>` : "";
-      const specContent = [locTag, specRest].filter(Boolean).join(" ") || "—";
-
-      const dotCls =
-        o.availability === "available"
-          ? "dot-avail"
-          : o.availability === "limited"
-            ? "dot-limited"
-            : "dot-out";
-      const textCls =
-        o.availability === "available"
-          ? "status-avail"
-          : o.availability === "limited"
-            ? "status-limited"
-            : "status-out";
-
-      let statusLabel = o.availability.replace(/_/g, " ");
-      if (o.available_count != null && o.total_count != null && o.total_count > 1) {
-        statusLabel = `${o.available_count}/${o.total_count} free`;
-      } else if (o.available_count != null && o.available_count > 1) {
-        statusLabel = `${o.available_count} free`;
+  let lastZone = null;
+  const rowsHtml = [];
+  for (const o of offers) {
+    if (groupByZone) {
+      const z = o.zone || "GLOBAL";
+      if (z !== lastZone) {
+        lastZone = z;
+        const st = zoneStats[z];
+        const minStr = Number.isFinite(st.minPrice) ? fmtPrice(st.minPrice) : "—";
+        rowsHtml.push(`
+          <tr class="zone-row">
+            <td colspan="9">
+              <div class="zone-bar">
+                <span class="zone-name">${esc(z)}</span>
+                <span class="zone-desc">${esc(zoneLabels[z] || z)}</span>
+                <span class="zone-meta num-font">${st.count} offer${st.count === 1 ? "" : "s"} · floor ${minStr}/hr</span>
+              </div>
+            </td>
+          </tr>
+        `);
       }
+    }
 
-      const linkHtml = o.url
-        ? `<a class="ext-link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`
-        : "—";
+    const mult = o.gpu_count > 1 ? `<span class="gpu-mult num-font">${o.gpu_count}×</span>` : "";
+    const vram = o.vram_gb > 0 ? `${Math.round(o.vram_gb)} GB` : "—";
+    const ppv = o.price_per_vram != null ? `$${o.price_per_vram.toFixed(4)}` : "—";
+    const lowTag =
+      o.low_24h != null && o.price_usd_hr <= o.low_24h * 1.001
+        ? `<span class="price-low">24h low</span>`
+        : "";
 
-      return `
-        <tr>
-          <td>
-            <span class="model-cell">
-              <span class="model-name">${esc(o.gpu_model)}</span>${mult}
-            </span>
-          </td>
-          <td class="prov-cell">${esc(o.provider)}</td>
-          <td class="tier-cell">${esc(o.price_type)}</td>
-          <td class="spec-cell num-font">${specContent}</td>
-          <td class="num vram-cell num-font">${esc(vram)}</td>
-          <td class="num price-cell num-font">${fmtPrice(o.price_usd_hr)}${lowTag}</td>
-          <td class="num ppv-cell num-font">${ppv}</td>
-          <td>
-            <span class="status-cell ${textCls}">
-              <span class="status-dot ${dotCls}"></span>
-              <span class="num-font">${esc(statusLabel)}</span>
-            </span>
-          </td>
-          <td class="num">${linkHtml}</td>
-        </tr>
-      `;
-    })
-    .join("");
+    const specs = [];
+    if (o.interconnect) specs.push(o.interconnect);
+    if (o.tflops != null) specs.push(`${o.tflops} TF`);
+    if (o.reliability != null) specs.push(`${o.reliability}%`);
+
+    const locTag = o.region
+      ? `<button class="loc-tag" type="button" data-location="${esc(o.region)}" title="Filter by ${esc(o.region)}">${esc(o.region)}</button>`
+      : "";
+    const specRest = specs.length ? `<span class="spec-rest">${esc(specs.join(" · "))}</span>` : "";
+    const specContent = [locTag, specRest].filter(Boolean).join(" ") || "—";
+
+    const dotCls =
+      o.availability === "available"
+        ? "dot-avail"
+        : o.availability === "limited"
+          ? "dot-limited"
+          : "dot-out";
+    const textCls =
+      o.availability === "available"
+        ? "status-avail"
+        : o.availability === "limited"
+          ? "status-limited"
+          : "status-out";
+
+    let statusLabel = o.availability.replace(/_/g, " ");
+    if (o.available_count != null && o.total_count != null && o.total_count > 1) {
+      statusLabel = `${o.available_count}/${o.total_count} free`;
+    } else if (o.available_count != null && o.available_count > 1) {
+      statusLabel = `${o.available_count} free`;
+    }
+
+    const linkHtml = o.url
+      ? `<a class="ext-link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`
+      : "—";
+
+    rowsHtml.push(`
+      <tr>
+        <td>
+          <span class="model-cell">
+            <span class="model-name">${esc(o.gpu_model)}</span>${mult}
+          </span>
+        </td>
+        <td class="prov-cell">${esc(o.provider)}</td>
+        <td class="tier-cell">${esc(o.price_type)}</td>
+        <td class="spec-cell num-font">${specContent}</td>
+        <td class="num vram-cell num-font">${esc(vram)}</td>
+        <td class="num price-cell num-font">${fmtPrice(o.price_usd_hr)}${lowTag}</td>
+        <td class="num ppv-cell num-font">${ppv}</td>
+        <td>
+          <span class="status-cell ${textCls}">
+            <span class="status-dot ${dotCls}"></span>
+            <span class="num-font">${esc(statusLabel)}</span>
+          </span>
+        </td>
+        <td class="num">${linkHtml}</td>
+      </tr>
+    `);
+  }
+
+  els.offersBody.innerHTML = rowsHtml.join("");
 
   els.offersBody.querySelectorAll(".loc-tag").forEach((btn) => {
     btn.addEventListener("click", () => {
