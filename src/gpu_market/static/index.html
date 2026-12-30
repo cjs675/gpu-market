@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
   <div class="shell">
@@ -37,7 +37,10 @@
       <div class="header-left">
         <h1 class="title">GPU Market</h1>
         <span class="header-sep" aria-hidden="true">/</span>
-        <span class="subtitle">Live hourly compute index</span>
+        <nav class="mode-switch" aria-label="View mode">
+          <button class="mode-btn active" id="modeIndices" type="button">Indices</button>
+          <button class="mode-btn" id="modeOffers" type="button">Live Offers</button>
+        </nav>
       </div>
       <div class="header-right">
         <span class="feed-meta">
@@ -52,6 +55,57 @@
       </div>
     </header>
 
+    <!-- Silicon Data-style Benchmark Indices View -->
+    <section class="indices-view" id="indicesView" aria-label="Benchmark indices">
+      <div class="idx-chart-panel hidden" id="idxChartPanel">
+        <div class="idx-chart-head">
+          <div>
+            <div class="idx-chart-title" id="idxChartTitle">—</div>
+            <div class="idx-chart-price-row">
+              <span class="idx-chart-price num-font" id="idxChartPrice">—</span>
+              <span class="idx-chart-unit" id="idxChartUnit"></span>
+              <span class="idx-delta" id="idxChartDelta1w"></span>
+              <span class="idx-delta" id="idxChartDelta4w"></span>
+            </div>
+          </div>
+          <div class="idx-chart-controls">
+            <button class="ctrl btn-ctrl idx-range-btn active" data-days="30" type="button">30D</button>
+            <button class="ctrl btn-ctrl idx-range-btn" data-days="7" type="button">7D</button>
+            <button class="ctrl btn-ctrl btn-quiet" id="idxChartClose" type="button">Close</button>
+          </div>
+        </div>
+        <div class="idx-chart-svg-wrap" id="idxChartSvgWrap"></div>
+        <div class="idx-chart-foot num-font" id="idxChartFoot"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="market-table idx-table">
+          <thead>
+            <tr>
+              <th>Index</th>
+              <th>Ticker</th>
+              <th class="num">Last</th>
+              <th class="num">1W</th>
+              <th class="num">4W</th>
+              <th>30-day range</th>
+              <th>30D</th>
+              <th class="num"></th>
+            </tr>
+          </thead>
+          <tbody id="indicesBody">
+            <tr>
+              <td colspan="8" class="empty-cell">Loading benchmark indices…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="idx-note">
+        1W and 4W compare the latest daily fixing with 7 and 28 days earlier. Empty values appear until daily history accumulates.
+      </p>
+    </section>
+
+    <!-- Live Offers View (existing scanner) -->
+    <div id="offersView" class="hidden">
     <!-- Single Horizontal Market Summary Strip -->
     <section class="summary-strip" id="tierStrip" aria-label="Lowest available hourly rate by VRAM tier">
       <div class="summary-cell">
@@ -166,12 +220,14 @@
     </main>
 
     <!-- Understated Feed Status Footer -->
+    </div>
+
     <footer class="footer">
       <span class="footer-label">Feeds</span>
       <div class="footer-feeds" id="providerList"></div>
     </footer>
   </div>
 
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>
