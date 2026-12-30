@@ -14,6 +14,12 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from gpu_market.indices import (
+    INDEX_BY_ID,
+    INDEX_DEFS,
+    compute_neocloud_indices,
+    fetch_external_indices,
+)
 from gpu_market.models import GpuOffer, ProviderStatus
 from gpu_market.providers import fetch_all_providers
 from gpu_market.store import MarketStore
@@ -21,6 +27,7 @@ from gpu_market.store import MarketStore
 STATIC_DIR = Path(__file__).parent / "static"
 DB_PATH = Path(os.environ.get("GPU_MARKET_DB", "data/market.db"))
 SCAN_INTERVAL = max(30, int(os.environ.get("SCAN_INTERVAL_SECONDS", "120")))
+EXTERNAL_INDEX_INTERVAL = 3600.0  # Refresh LLM token & Azure hyperscaler indices hourly
 MANUAL_REFRESH_COOLDOWN = 15.0
 
 
@@ -31,6 +38,7 @@ class ScannerState:
         self.statuses: list[ProviderStatus] = []
         self.lows_24h: dict[str, float] = {}
         self.last_scan_ts: float = 0.0
+        self.last_external_ts: float = 0.0
         self.last_scan_iso: str | None = None
         self.scanning: bool = False
         self._lock = asyncio.Lock()
@@ -62,9 +70,29 @@ class ScannerState:
                 if offers:
                     self.offers = merged
                     self.store.record_snapshot(offers)
+                    for idx_id, fixing in compute_neocloud_indices(merged).items():
+                        self.store.record_index_daily(
+                            idx_id,
+                            float(fixing["last"]),
+                            int(fixing["n_samples"]),
+                        )
                     self.lows_24h = self.store.get_24h_lows()
                 elif not self.offers:
                     self.offers = merged
+
+                if (
+                    self.last_external_ts == 0.0
+                    or (time.time() - self.last_external_ts) >= EXTERNAL_INDEX_INTERVAL
+                ):
+                    ext = await fetch_external_indices()
+                    for idx_id, fixing in ext.items():
+                        self.store.record_index_daily(
+                            idx_id,
+                            float(fixing["last"]),
+                            int(fixing["n_samples"]),
+                        )
+                    if ext:
+                        self.last_external_ts = time.time()
 
                 self.statuses = statuses
                 if ok_providers:
@@ -436,6 +464,21 @@ def create_app(db_path: Path | None = None, enable_background: bool = True) -> F
         hours: int = Query(24, ge=1, le=168),
     ) -> dict:
         return {"model": model, "hours": hours, "points": store.get_history(model, hours=hours)}
+
+    @app.get("/api/indices")
+    async def indices(days: int = Query(30, ge=7, le=365)) -> dict:
+        rows = []
+        for meta in INDEX_DEFS:
+            summary_data = store.get_index_summary(meta["id"], days=days)
+            rows.append({**meta, **summary_data})
+        return {"last_scan": state.last_scan_iso, "indices": rows}
+
+    @app.get("/api/indices/{index_id}/history")
+    async def index_history(index_id: str, days: int = Query(30, ge=1, le=365)) -> dict:
+        meta = INDEX_BY_ID.get(index_id)
+        if meta is None:
+            raise HTTPException(status_code=404, detail="Unknown index id")
+        return {**meta, "points": store.get_index_history(index_id, days=days)}
 
     @app.post("/api/refresh")
     async def refresh() -> dict:
