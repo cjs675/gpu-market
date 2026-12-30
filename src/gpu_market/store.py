@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from gpu_market.models import GpuOffer
 
-RETENTION_SECONDS = 7 * 24 * 3600  # Keep 7 days on Pi 4 SD card
+RETENTION_SECONDS = 7 * 24 * 3600  # Keep 7 days of raw floor snapshots
+INDEX_RETENTION_DAYS = 365  # Keep 1 year of daily benchmark fixings
 
 
 def _canonical_key(model: str) -> str:
@@ -44,6 +46,19 @@ class MarketStore:
             )
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_floors_key_ts ON price_floors (gpu_key, ts)"
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS index_daily (
+                    day TEXT NOT NULL,
+                    index_id TEXT NOT NULL,
+                    last REAL NOT NULL,
+                    low REAL NOT NULL,
+                    high REAL NOT NULL,
+                    n_samples INTEGER NOT NULL,
+                    PRIMARY KEY (day, index_id)
+                )
+                """
             )
 
     def record_snapshot(self, offers: list[GpuOffer]) -> None:
@@ -106,3 +121,80 @@ class MarketStore:
                 (since,),
             ).fetchall()
         return {r["gpu_key"]: float(r["low"]) for r in rows}
+
+    def record_index_daily(
+        self,
+        index_id: str,
+        value: float,
+        n_samples: int = 1,
+        day: str | None = None,
+    ) -> None:
+        if value <= 0:
+            return
+        day_str = day or datetime.now(UTC).date().isoformat()
+        cutoff = (datetime.now(UTC).date() - timedelta(days=INDEX_RETENTION_DAYS)).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO index_daily (day, index_id, last, low, high, n_samples)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(day, index_id) DO UPDATE SET
+                    last = excluded.last,
+                    low = MIN(index_daily.low, excluded.last),
+                    high = MAX(index_daily.high, excluded.last),
+                    n_samples = excluded.n_samples
+                """,
+                (day_str, index_id, value, value, value, n_samples),
+            )
+            conn.execute("DELETE FROM index_daily WHERE day < ?", (cutoff,))
+
+    def get_index_history(self, index_id: str, days: int = 30) -> list[dict]:
+        since = (datetime.now(UTC).date() - timedelta(days=max(1, days))).isoformat()
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT day, last, low, high, n_samples
+                FROM index_daily
+                WHERE index_id = ? AND day >= ?
+                ORDER BY day ASC
+                """,
+                (index_id, since),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_index_summary(self, index_id: str, days: int = 30) -> dict:
+        series = self.get_index_history(index_id, days=max(days, 30))
+        if not series:
+            return {
+                "last": None,
+                "as_of": None,
+                "low_30d": None,
+                "high_30d": None,
+                "change_1w_pct": None,
+                "change_4w_pct": None,
+                "n_samples": 0,
+                "series": [],
+            }
+        latest = series[-1]
+        last_val = float(latest["last"])
+        latest_date = datetime.fromisoformat(latest["day"]).date()
+
+        def _delta_pct(days_back: int) -> float | None:
+            target = (latest_date - timedelta(days=days_back)).isoformat()
+            prev_row = next((r for r in reversed(series) if r["day"] <= target), None)
+            if prev_row is None or float(prev_row["last"]) <= 0:
+                return None
+            prev = float(prev_row["last"])
+            return round(((last_val - prev) / prev) * 100.0, 2)
+
+        window = series[-days:]
+        return {
+            "last": last_val,
+            "as_of": latest["day"],
+            "low_30d": min(float(r["low"]) for r in window),
+            "high_30d": max(float(r["high"]) for r in window),
+            "change_1w_pct": _delta_pct(7),
+            "change_4w_pct": _delta_pct(28),
+            "n_samples": int(latest["n_samples"]),
+            "series": [{"day": r["day"], "last": float(r["last"])} for r in window],
+        }
