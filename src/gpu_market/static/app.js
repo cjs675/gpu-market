@@ -3,6 +3,20 @@ const els = {
   lastScanText: document.getElementById("lastScanText"),
   refreshBtn: document.getElementById("refreshBtn"),
   themeToggle: document.getElementById("themeToggle"),
+  modeIndices: document.getElementById("modeIndices"),
+  modeOffers: document.getElementById("modeOffers"),
+  indicesView: document.getElementById("indicesView"),
+  offersView: document.getElementById("offersView"),
+  indicesBody: document.getElementById("indicesBody"),
+  idxChartPanel: document.getElementById("idxChartPanel"),
+  idxChartTitle: document.getElementById("idxChartTitle"),
+  idxChartPrice: document.getElementById("idxChartPrice"),
+  idxChartUnit: document.getElementById("idxChartUnit"),
+  idxChartDelta1w: document.getElementById("idxChartDelta1w"),
+  idxChartDelta4w: document.getElementById("idxChartDelta4w"),
+  idxChartSvgWrap: document.getElementById("idxChartSvgWrap"),
+  idxChartFoot: document.getElementById("idxChartFoot"),
+  idxChartClose: document.getElementById("idxChartClose"),
   tierStrip: document.getElementById("tierStrip"),
   searchInput: document.getElementById("searchInput"),
   modelSelect: document.getElementById("modelSelect"),
@@ -22,6 +36,198 @@ const els = {
 
 let availableOnly = true;
 let searchTimer = null;
+let selectedIndexId = null;
+let selectedIndexDays = 30;
+let cachedIndices = [];
+
+const GROUP_LABELS = {
+  "neo-cloud": ["GPU rental · neo-cloud", "USD / GPU-hour"],
+  hyperscaler: ["GPU rental · hyperscaler", "USD / GPU-hour (Azure eastus)"],
+  llm: ["LLM tokens", "USD / 1M tokens (3:1 blend)"],
+};
+
+function fmtIndexVal(v, unit) {
+  if (v == null || Number.isNaN(Number(v))) return "—";
+  const n = Number(v);
+  if (unit && unit.includes("token")) return `$${n.toFixed(4)}`;
+  return `$${n.toFixed(2)}`;
+}
+
+function deltaBadgeHtml(pct) {
+  if (pct == null || Number.isNaN(Number(pct))) {
+    return `<span class="idx-delta idx-delta-flat">—</span>`;
+  }
+  const n = Number(pct);
+  const cls = n > 0 ? "idx-delta-up" : n < 0 ? "idx-delta-down" : "idx-delta-flat";
+  const arrow = n > 0 ? "↑ +" : n < 0 ? "↓ " : "";
+  return `<span class="idx-delta ${cls}">${arrow}${n.toFixed(1)}%</span>`;
+}
+
+function rangeBarHtml(low, high, last, unit) {
+  if (low == null || high == null || last == null) return "—";
+  const span = high - low;
+  const pct = span > 0 ? Math.max(0, Math.min(100, ((last - low) / span) * 100)) : 50;
+  return `
+    <span class="range-wrap num-font">
+      <span>${fmtIndexVal(low, unit)}</span>
+      <span class="range-track"><span class="range-tick" style="left:${pct.toFixed(1)}%"></span></span>
+      <span>${fmtIndexVal(high, unit)}</span>
+    </span>
+  `;
+}
+
+function sparklineSvg(series) {
+  if (!Array.isArray(series) || series.length === 0) return `<span class="idx-ticker">—</span>`;
+  const vals = series.map((p) => Number(p.last));
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const w = 84;
+  const h = 22;
+  const pad = 2;
+  if (vals.length === 1) {
+    return `<svg class="spark-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true"><circle cx="${w / 2}" cy="${h / 2}" r="2.2" fill="var(--fg-2)"/></svg>`;
+  }
+  const span = max - min || 1;
+  const pts = vals
+    .map((v, i) => {
+      const x = (i / (vals.length - 1)) * (w - pad * 2) + pad;
+      const y = h - pad - ((v - min) / span) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  return `<svg class="spark-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="var(--fg-2)" stroke-width="1.4" points="${pts}"/></svg>`;
+}
+
+function renderIndexChart(item) {
+  if (!item) return;
+  els.idxChartPanel.classList.remove("hidden");
+  els.idxChartTitle.textContent = `${item.name} · ${item.ticker}`;
+  els.idxChartPrice.textContent = fmtIndexVal(item.last, item.unit);
+  els.idxChartUnit.textContent = item.unit;
+  els.idxChartDelta1w.outerHTML = deltaBadgeHtml(item.change_1w_pct).replace(
+    'class="idx-delta',
+    'id="idxChartDelta1w" class="idx-delta'
+  );
+  els.idxChartDelta4w.outerHTML = deltaBadgeHtml(item.change_4w_pct).replace(
+    'class="idx-delta',
+    'id="idxChartDelta4w" class="idx-delta'
+  );
+  els.idxChartDelta1w = document.getElementById("idxChartDelta1w");
+  els.idxChartDelta4w = document.getElementById("idxChartDelta4w");
+
+  const pts = (item.series || []).slice(-selectedIndexDays);
+  const w = 820;
+  const h = 190;
+  const padL = 54;
+  const padR = 16;
+  const padT = 14;
+  const padB = 24;
+
+  if (!pts.length) {
+    els.idxChartSvgWrap.innerHTML = `<div class="empty-cell">No history recorded yet for this index.</div>`;
+    els.idxChartFoot.textContent = "";
+    return;
+  }
+  const vals = pts.map((p) => Number(p.last));
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const lo = min === max ? min * 0.98 : min - (max - min) * 0.1;
+  const hi = min === max ? max * 1.02 : max + (max - min) * 0.1;
+  const span = hi - lo || 1;
+
+  const coords = pts.map((p, i) => {
+    const x =
+      pts.length === 1
+        ? (padL + (w - padR)) / 2
+        : padL + (i / (pts.length - 1)) * (w - padL - padR);
+    const y = padT + (1 - (Number(p.last) - lo) / span) * (h - padT - padB);
+    return { x, y, day: p.day, val: Number(p.last) };
+  });
+
+  const gridLines = [0, 0.5, 1]
+    .map((f) => {
+      const y = padT + f * (h - padT - padB);
+      const val = hi - f * span;
+      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="2,3"/>
+        <text x="${padL - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--fg-3)" font-size="10" font-family="JetBrains Mono, monospace">${fmtIndexVal(val, item.unit)}</text>`;
+    })
+    .join("");
+
+  const polyline = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const dots =
+    coords.length <= 2
+      ? coords
+          .map(
+            (c) =>
+              `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="var(--fg)"/>`
+          )
+          .join("")
+      : "";
+  const firstDay = coords[0].day.slice(5);
+  const lastDay = coords[coords.length - 1].day.slice(5);
+  els.idxChartSvgWrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(item.name)} history">
+    ${gridLines}
+    ${coords.length > 1 ? `<polyline fill="none" stroke="var(--fg)" stroke-width="1.6" points="${polyline}"/>` : ""}
+    ${dots}
+    <text x="${padL}" y="${h - 4}" fill="var(--fg-3)" font-size="10" font-family="JetBrains Mono, monospace">${esc(firstDay)}</text>
+    <text x="${w - padR}" y="${h - 4}" text-anchor="end" fill="var(--fg-3)" font-size="10" font-family="JetBrains Mono, monospace">${esc(lastDay)}</text>
+  </svg>`;
+  els.idxChartFoot.textContent = `${selectedIndexDays}D low ${fmtIndexVal(min, item.unit)} · high ${fmtIndexVal(max, item.unit)} · ${item.n_samples} sample${item.n_samples === 1 ? "" : "s"} · as of ${item.as_of || "—"}`;
+}
+
+function renderIndices(rows) {
+  cachedIndices = rows || [];
+  if (!cachedIndices.length) {
+    els.indicesBody.innerHTML = `<tr><td colspan="8" class="empty-cell">No benchmark indices yet.</td></tr>`;
+    return;
+  }
+  let lastGroup = null;
+  const html = [];
+  for (const r of cachedIndices) {
+    if (r.group !== lastGroup) {
+      lastGroup = r.group;
+      const [label, unit] = GROUP_LABELS[r.group] || [r.group, ""];
+      html.push(
+        `<tr class="idx-group-row"><td colspan="8"><strong>${esc(label)}</strong><span class="idx-group-unit">${esc(unit)}</span></td></tr>`
+      );
+    }
+    html.push(`
+      <tr class="idx-row" data-index-id="${esc(r.id)}">
+        <td class="idx-name">${esc(r.name)}</td>
+        <td class="idx-ticker num-font">${esc(r.ticker)}</td>
+        <td class="num price-cell num-font">${fmtIndexVal(r.last, r.unit)}</td>
+        <td class="num">${deltaBadgeHtml(r.change_1w_pct)}</td>
+        <td class="num">${deltaBadgeHtml(r.change_4w_pct)}</td>
+        <td>${rangeBarHtml(r.low_30d, r.high_30d, r.last, r.unit)}</td>
+        <td>${sparklineSvg(r.series)}</td>
+        <td class="num"><span class="ext-link">Chart →</span></td>
+      </tr>
+    `);
+  }
+  els.indicesBody.innerHTML = html.join("");
+  els.indicesBody.querySelectorAll(".idx-row").forEach((tr) => {
+    tr.addEventListener("click", () => {
+      selectedIndexId = tr.dataset.indexId;
+      const item = cachedIndices.find((x) => x.id === selectedIndexId);
+      if (item) renderIndexChart(item);
+    });
+  });
+  if (selectedIndexId) {
+    const item = cachedIndices.find((x) => x.id === selectedIndexId);
+    if (item) renderIndexChart(item);
+  }
+}
+
+async function loadIndices() {
+  try {
+    const res = await fetch("/api/indices?days=30");
+    if (!res.ok) return;
+    const data = await res.json();
+    renderIndices(data.indices || []);
+  } catch {
+    els.indicesBody.innerHTML = `<tr><td colspan="8" class="empty-cell">Failed to load indices.</td></tr>`;
+  }
+}
 
 function esc(value) {
   return String(value ?? "")
@@ -348,7 +554,7 @@ async function triggerRefresh() {
   } catch {
     // ignore cooldown
   } finally {
-    await Promise.all([loadSummary(), loadOffers()]);
+    await Promise.all([loadSummary(), loadOffers(), loadIndices()]);
     setTimeout(() => {
       els.refreshBtn.disabled = false;
       els.refreshBtn.textContent = "Refresh";
@@ -415,8 +621,38 @@ els.themeToggle.addEventListener("click", () => {
   } catch (_) {}
 });
 
-Promise.all([loadSummary(), loadOffers()]);
+els.modeIndices.addEventListener("click", () => {
+  els.modeIndices.classList.add("active");
+  els.modeOffers.classList.remove("active");
+  els.indicesView.classList.remove("hidden");
+  els.offersView.classList.add("hidden");
+});
+els.modeOffers.addEventListener("click", () => {
+  els.modeOffers.classList.add("active");
+  els.modeIndices.classList.remove("active");
+  els.offersView.classList.remove("hidden");
+  els.indicesView.classList.add("hidden");
+});
+els.idxChartClose.addEventListener("click", () => {
+  selectedIndexId = null;
+  els.idxChartPanel.classList.add("hidden");
+});
+document.querySelectorAll(".idx-range-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedIndexDays = Number(btn.dataset.days || 30);
+    document
+      .querySelectorAll(".idx-range-btn")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    if (selectedIndexId) {
+      const item = cachedIndices.find((x) => x.id === selectedIndexId);
+      if (item) renderIndexChart(item);
+    }
+  });
+});
+
+Promise.all([loadSummary(), loadOffers(), loadIndices()]);
 setInterval(() => {
   loadSummary();
   loadOffers();
+  loadIndices();
 }, 30000);
