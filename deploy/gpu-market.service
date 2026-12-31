@@ -7,10 +7,14 @@ Wants=network-online.target
 User=data
 WorkingDirectory=/home/data/sites/gpu-market
 Environment=GPU_MARKET_DB=/home/data/sites/gpu-market/data/market.db
-Environment=SCAN_INTERVAL_SECONDS=120
-ExecStart=/home/data/.local/bin/uv run gpu-market --host 127.0.0.1 --port 8100
+Environment=SCAN_INTERVAL_SECONDS=300
+ExecStart=/home/data/sites/gpu-market/.venv/bin/gpu-market --host 127.0.0.1 --port 8100
 Restart=always
 RestartSec=5
+Nice=5
+CPUQuota=50%
+MemoryHigh=150M
+MemoryMax=256M
 
 [Install]
 WantedBy=multi-user.target
